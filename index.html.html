@@ -1,0 +1,1049 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#0a0b0f;--bg2:#111318;--bg3:#171b24;--surface:#1c2030;--surface2:#222840;
+  --accent:#6366f1;--accent2:#818cf8;--accent3:#c7d2fe;
+  --gold:#f59e0b;--gold2:#fbbf24;
+  --green:#10b981;--red:#ef4444;--blue:#3b82f6;
+  --text:#f0f2ff;--text2:#a8b2d8;--text3:#6272a4;
+  --border:rgba(99,102,241,0.2);--border2:rgba(99,102,241,0.4);
+  --radius:12px;--radius2:8px;
+}
+body{font-family:'Instrument Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+.grain{position:fixed;inset:0;opacity:0.03;pointer-events:none;z-index:0;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+
+.orb{position:fixed;border-radius:50%;filter:blur(80px);pointer-events:none;z-index:0}
+.orb1{width:400px;height:400px;background:rgba(99,102,241,0.12);top:-100px;left:-100px}
+.orb2{width:300px;height:300px;background:rgba(245,158,11,0.08);bottom:100px;right:-50px}
+.orb3{width:250px;height:250px;background:rgba(16,185,129,0.06);top:50%;left:60%}
+
+.app{position:relative;z-index:1;min-height:100vh;display:flex;flex-direction:column}
+
+header{
+  background:rgba(10,11,15,0.8);backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);padding:0 2rem;
+  position:sticky;top:0;z-index:100;
+}
+.header-inner{max-width:1400px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:64px}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:36px;height:36px;background:linear-gradient(135deg,var(--accent),var(--gold));border-radius:10px;
+  display:flex;align-items:center;justify-content:center;font-size:18px}
+.logo-text{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;letter-spacing:-0.5px}
+.logo-text span{color:var(--accent2)}
+.nav{display:flex;gap:4px}
+.nav-btn{background:none;border:none;color:var(--text2);font-family:'Instrument Sans',sans-serif;font-size:13px;
+  padding:8px 14px;border-radius:var(--radius2);cursor:pointer;transition:all 0.2s;display:flex;align-items:center;gap:6px}
+.nav-btn:hover{background:var(--surface);color:var(--text)}
+.nav-btn.active{background:var(--surface2);color:var(--accent2);font-weight:500}
+.status-pill{display:flex;align-items:center;gap:6px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);
+  border-radius:20px;padding:4px 12px;font-size:12px;color:var(--green)}
+.status-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+main{flex:1;max-width:1400px;margin:0 auto;width:100%;padding:2rem}
+
+.page{display:none}
+.page.active{display:block}
+
+/* DASHBOARD */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:2rem}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem;position:relative;overflow:hidden;transition:all 0.3s}
+.stat-card:hover{border-color:var(--border2);transform:translateY(-2px)}
+.stat-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent,rgba(99,102,241,0.03));pointer-events:none}
+.stat-label{font-size:12px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px;font-family:'DM Mono',monospace}
+.stat-value{font-family:'Syne',sans-serif;font-size:32px;font-weight:700;line-height:1}
+.stat-sub{font-size:12px;color:var(--text2);margin-top:6px}
+.stat-icon{position:absolute;top:1rem;right:1rem;font-size:20px;opacity:0.4}
+.stat-card.gold .stat-value{color:var(--gold)}
+.stat-card.indigo .stat-value{color:var(--accent2)}
+.stat-card.green .stat-value{color:var(--green)}
+.stat-card.blue .stat-value{color:var(--blue)}
+
+.dash-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:2rem}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem}
+.card-title{font-family:'Syne',sans-serif;font-size:14px;font-weight:600;margin-bottom:1rem;color:var(--text2);
+  text-transform:uppercase;letter-spacing:1px;display:flex;align-items:center;gap:8px}
+
+.exam-list{display:flex;flex-direction:column;gap:8px}
+.exam-item{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;
+  background:var(--bg3);border-radius:var(--radius2);border:1px solid transparent;transition:all 0.2s;cursor:pointer}
+.exam-item:hover{border-color:var(--border);background:var(--surface2)}
+.exam-name{font-size:13px;font-weight:500}
+.exam-meta{font-size:11px;color:var(--text3);margin-top:2px;font-family:'DM Mono',monospace}
+.exam-badge{font-size:11px;padding:3px 10px;border-radius:20px;font-weight:500}
+.badge-live{background:rgba(16,185,129,0.15);color:var(--green);border:1px solid rgba(16,185,129,0.3)}
+.badge-upcoming{background:rgba(99,102,241,0.15);color:var(--accent2);border:1px solid rgba(99,102,241,0.3)}
+.badge-done{background:rgba(98,114,164,0.15);color:var(--text3);border:1px solid rgba(98,114,164,0.2)}
+
+.quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.qa-btn{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius2);padding:1rem;
+  cursor:pointer;transition:all 0.2s;text-align:left;color:var(--text)}
+.qa-btn:hover{background:var(--surface2);border-color:var(--border2);transform:translateY(-1px)}
+.qa-icon{font-size:20px;margin-bottom:8px}
+.qa-label{font-size:13px;font-weight:500}
+.qa-desc{font-size:11px;color:var(--text3);margin-top:2px}
+
+/* HALL VISUAL */
+.hall-setup{display:grid;grid-template-columns:320px 1fr;gap:20px;align-items:start}
+.setup-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem}
+.field-group{margin-bottom:1rem}
+.field-label{font-size:12px;color:var(--text2);margin-bottom:6px;display:block;font-weight:500}
+.field-input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius2);
+  padding:9px 12px;font-size:14px;color:var(--text);font-family:'Instrument Sans',sans-serif;outline:none;transition:all 0.2s}
+.field-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(99,102,241,0.15)}
+.field-select{appearance:none;cursor:pointer}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 20px;border-radius:var(--radius2);
+  font-family:'Instrument Sans',sans-serif;font-size:14px;font-weight:500;cursor:pointer;transition:all 0.2s;border:none}
+.btn-primary{background:linear-gradient(135deg,var(--accent),#4f46e5);color:white}
+.btn-primary:hover{opacity:0.9;transform:translateY(-1px);box-shadow:0 8px 20px rgba(99,102,241,0.3)}
+.btn-primary:disabled{opacity:0.5;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{border-color:var(--border2);background:var(--bg3)}
+.btn-gold{background:linear-gradient(135deg,var(--gold),#d97706);color:#1a0a00}
+.btn-gold:hover{opacity:0.9;transform:translateY(-1px)}
+.btn-sm{padding:6px 14px;font-size:13px}
+.btn-full{width:100%}
+
+.hall-canvas{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.5rem;min-height:500px}
+.hall-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem}
+.hall-title{font-family:'Syne',sans-serif;font-size:16px;font-weight:600}
+.hall-legend{display:flex;gap:12px;flex-wrap:wrap}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2)}
+.legend-dot{width:12px;height:12px;border-radius:3px}
+
+.seating-grid{display:grid;gap:6px;justify-content:center}
+.seat{width:42px;height:42px;border-radius:6px;border:1px solid;display:flex;align-items:center;justify-content:center;
+  font-size:10px;font-family:'DM Mono',monospace;cursor:pointer;transition:all 0.2s;position:relative}
+.seat:hover{transform:scale(1.1);z-index:10}
+.seat.empty{background:var(--bg3);border-color:var(--border);color:var(--text3)}
+.seat.assigned{background:rgba(99,102,241,0.15);border-color:rgba(99,102,241,0.5);color:var(--accent2)}
+.seat.selected{background:rgba(245,158,11,0.2);border-color:var(--gold);color:var(--gold);box-shadow:0 0 12px rgba(245,158,11,0.3)}
+.seat.blocked{background:rgba(239,68,68,0.1);border-color:rgba(239,68,68,0.3);color:rgba(239,68,68,0.5)}
+.seat.podium{background:rgba(16,185,129,0.15);border-color:rgba(16,185,129,0.5);color:var(--green)}
+.seat.aisle{background:transparent;border-color:transparent;cursor:default}
+.seat-tooltip{position:absolute;bottom:110%;left:50%;transform:translateX(-50%);
+  background:var(--bg);border:1px solid var(--border2);border-radius:6px;padding:6px 10px;
+  font-size:11px;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity 0.2s;z-index:20;min-width:120px;text-align:center}
+.seat:hover .seat-tooltip{opacity:1}
+.row-label{font-size:11px;font-family:'DM Mono',monospace;color:var(--text3);display:flex;align-items:center;justify-content:center;width:24px}
+
+.aisle-gap{width:24px}
+
+/* STUDENTS */
+.students-toolbar{display:flex;align-items:center;gap:12px;margin-bottom:1rem;flex-wrap:wrap}
+.search-box{flex:1;min-width:200px;position:relative}
+.search-box input{width:100%;padding:9px 12px 9px 36px}
+.search-icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:15px}
+.filter-select{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius2);
+  padding:9px 12px;font-size:14px;color:var(--text);font-family:'Instrument Sans',sans-serif;outline:none}
+
+.students-table{width:100%;border-collapse:collapse}
+.students-table th{font-size:11px;color:var(--text3);text-transform:uppercase;letter-spacing:1px;
+  padding:10px 14px;border-bottom:1px solid var(--border);text-align:left;font-family:'DM Mono',monospace}
+.students-table td{padding:12px 14px;border-bottom:1px solid rgba(99,102,241,0.08);font-size:14px;vertical-align:middle}
+.students-table tr:hover td{background:rgba(99,102,241,0.04)}
+.student-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--gold));
+  display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;flex-shrink:0}
+.student-name{display:flex;align-items:center;gap:10px}
+.roll-badge{font-family:'DM Mono',monospace;font-size:12px;background:var(--bg3);padding:2px 8px;border-radius:4px;color:var(--text2)}
+.seat-badge{font-family:'DM Mono',monospace;font-size:12px;background:rgba(99,102,241,0.15);color:var(--accent2);
+  padding:2px 8px;border-radius:4px;border:1px solid rgba(99,102,241,0.3)}
+.unassigned-badge{font-size:12px;color:var(--text3);background:var(--bg3);padding:2px 8px;border-radius:4px}
+
+/* AI PANEL */
+.ai-container{display:grid;grid-template-columns:1fr 360px;gap:20px}
+.ai-chat{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);display:flex;flex-direction:column;height:600px}
+.ai-header{padding:1rem 1.25rem;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.ai-avatar{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--gold));display:flex;align-items:center;justify-content:center;font-size:14px}
+.ai-name{font-weight:600;font-size:14px}
+.ai-status{font-size:11px;color:var(--green)}
+.ai-messages{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:12px}
+.ai-messages::-webkit-scrollbar{width:4px}
+.ai-messages::-webkit-scrollbar-track{background:transparent}
+.ai-messages::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.msg{display:flex;gap:10px;align-items:flex-start;animation:msgIn 0.3s ease}
+@keyframes msgIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.msg.user{flex-direction:row-reverse}
+.msg-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+.msg-avatar.ai{background:linear-gradient(135deg,var(--accent),#4f46e5)}
+.msg-avatar.user{background:linear-gradient(135deg,var(--gold),#d97706)}
+.msg-bubble{max-width:75%;padding:10px 14px;border-radius:12px;font-size:13.5px;line-height:1.6}
+.msg.ai .msg-bubble{background:var(--bg3);border:1px solid var(--border);border-top-left-radius:4px}
+.msg.user .msg-bubble{background:linear-gradient(135deg,var(--accent),#4f46e5);border-top-right-radius:4px;color:white}
+.msg-time{font-size:10px;color:var(--text3);margin-top:4px;font-family:'DM Mono',monospace}
+.typing-indicator{display:flex;gap:4px;align-items:center;padding:4px 0}
+.typing-dot{width:7px;height:7px;border-radius:50%;background:var(--text3);animation:typingDot 1.4s infinite}
+.typing-dot:nth-child(2){animation-delay:0.2s}
+.typing-dot:nth-child(3){animation-delay:0.4s}
+@keyframes typingDot{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+.ai-input-area{padding:1rem;border-top:1px solid var(--border);display:flex;gap:8px}
+.ai-input{flex:1;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius2);
+  padding:9px 12px;font-size:14px;color:var(--text);font-family:'Instrument Sans',sans-serif;outline:none;resize:none;height:42px}
+.ai-input:focus{border-color:var(--accent)}
+.send-btn{background:linear-gradient(135deg,var(--accent),#4f46e5);border:none;border-radius:var(--radius2);
+  width:42px;height:42px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:white;font-size:16px;flex-shrink:0;transition:all 0.2s}
+.send-btn:hover{opacity:0.9;transform:scale(1.05)}
+.send-btn:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+
+.quick-prompts{display:flex;flex-direction:column;gap:8px}
+.qp-btn{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius2);padding:10px 14px;
+  cursor:pointer;transition:all 0.2s;text-align:left;font-size:13px;color:var(--text2);font-family:'Instrument Sans',sans-serif}
+.qp-btn:hover{background:var(--surface2);border-color:var(--border2);color:var(--text);transform:translateX(2px)}
+
+/* REPORTS */
+.report-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:1.5rem}
+.report-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem;
+  cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden}
+.report-card:hover{border-color:var(--border2);transform:translateY(-2px)}
+.report-card::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--gold));transform:scaleX(0);transition:transform 0.3s;transform-origin:left}
+.report-card:hover::after{transform:scaleX(1)}
+.report-icon{font-size:28px;margin-bottom:10px}
+.report-name{font-weight:600;font-size:15px;margin-bottom:4px}
+.report-desc{font-size:12px;color:var(--text3)}
+
+.report-preview{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem}
+.report-table{width:100%;border-collapse:collapse;font-size:13px}
+.report-table th{background:var(--bg3);padding:8px 12px;text-align:left;font-size:11px;color:var(--text3);
+  text-transform:uppercase;letter-spacing:0.5px;font-family:'DM Mono',monospace}
+.report-table td{padding:10px 12px;border-bottom:1px solid rgba(99,102,241,0.08)}
+.report-table tr:hover td{background:rgba(99,102,241,0.04)}
+
+/* Modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(8px);z-index:1000;
+  display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 0.3s}
+.modal-overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:16px;padding:2rem;
+  max-width:480px;width:90%;transform:scale(0.95);transition:transform 0.3s}
+.modal-overlay.open .modal{transform:scale(1)}
+.modal-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:700;margin-bottom:0.5rem}
+.modal-close{background:none;border:none;color:var(--text2);cursor:pointer;font-size:20px;float:right;padding:0;line-height:1}
+.modal-close:hover{color:var(--text)}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;right:24px;background:var(--surface2);border:1px solid var(--border2);
+  border-radius:var(--radius);padding:12px 20px;font-size:14px;z-index:2000;
+  transform:translateX(120%);transition:transform 0.3s;display:flex;align-items:center;gap:10px}
+.toast.show{transform:translateX(0)}
+.toast.success{border-color:rgba(16,185,129,0.5);background:rgba(16,185,129,0.1)}
+.toast.error{border-color:rgba(239,68,68,0.4);background:rgba(239,68,68,0.08)}
+
+/* AI Glow loading */
+.ai-generating{display:flex;align-items:center;gap:8px;color:var(--text3);font-size:13px;padding:8px 0}
+.gen-bar{height:3px;flex:1;background:var(--border);border-radius:2px;overflow:hidden}
+.gen-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--gold),var(--accent));background-size:200%;animation:genAnim 1.5s linear infinite}
+@keyframes genAnim{0%{background-position:0%}100%{background-position:200%}}
+
+.section-title{font-family:'Syne',sans-serif;font-size:22px;font-weight:700;margin-bottom:4px}
+.section-sub{font-size:14px;color:var(--text2);margin-bottom:1.5rem}
+
+.divider{height:1px;background:var(--border);margin:1rem 0}
+</style>
+</head>
+<body>
+<div class="grain"></div>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<div class="app">
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon">🎓</div>
+      <div class="logo-text">Exam<span>Hall</span> Pro</div>
+    </div>
+    <nav class="nav">
+      <button class="nav-btn active" onclick="showPage('dashboard',this)">⬛ Dashboard</button>
+      <button class="nav-btn" onclick="showPage('hall',this)">🏛️ Hall Layout</button>
+      <button class="nav-btn" onclick="showPage('students',this)">👥 Students</button>
+      <button class="nav-btn" onclick="showPage('ai',this)">✨ AI Assistant</button>
+      <button class="nav-btn" onclick="showPage('reports',this)">📊 Reports</button>
+    </nav>
+    <div class="status-pill"><div class="status-dot"></div>System Live</div>
+  </div>
+</header>
+
+<main>
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="section-title">Examination Control Center</div>
+  <div class="section-sub">Today · May 20, 2026 · 3 active examinations</div>
+
+  <div class="stats-grid">
+    <div class="stat-card indigo"><div class="stat-label">Total Students</div><div class="stat-value">847</div><div class="stat-sub">↑ 12 from last exam</div><div class="stat-icon">👥</div></div>
+    <div class="stat-card gold"><div class="stat-label">Halls Active</div><div class="stat-value">6</div><div class="stat-sub">of 8 available halls</div><div class="stat-icon">🏛️</div></div>
+    <div class="stat-card green"><div class="stat-label">Seats Assigned</div><div class="stat-value">831</div><div class="stat-sub">98.1% allocation rate</div><div class="stat-icon">✅</div></div>
+    <div class="stat-card blue"><div class="stat-label">Conflicts Found</div><div class="stat-value">3</div><div class="stat-sub">Auto-resolved by AI</div><div class="stat-icon">⚡</div></div>
+  </div>
+
+  <div class="dash-grid">
+    <div class="card">
+      <div class="card-title">📋 Active Examinations</div>
+      <div class="exam-list" id="exam-list">
+        <div class="exam-item"><div><div class="exam-name">Advanced Mathematics — Paper I</div><div class="exam-meta">Hall A, B · 09:00–12:00 · 284 students</div></div><span class="exam-badge badge-live">Live</span></div>
+        <div class="exam-item"><div><div class="exam-name">Computer Science — Theory</div><div class="exam-meta">Hall C · 09:00–11:00 · 156 students</div></div><span class="exam-badge badge-live">Live</span></div>
+        <div class="exam-item"><div><div class="exam-name">Physics Practical</div><div class="exam-meta">Lab 1, 2 · 14:00–17:00 · 98 students</div></div><span class="exam-badge badge-upcoming">Upcoming</span></div>
+        <div class="exam-item"><div><div class="exam-name">English Literature</div><div class="exam-meta">Hall D · 14:30–16:30 · 201 students</div></div><span class="exam-badge badge-upcoming">Upcoming</span></div>
+        <div class="exam-item"><div><div class="exam-name">History — Semester I</div><div class="exam-meta">Hall E · Completed · 108 students</div></div><span class="exam-badge badge-done">Done</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">⚡ Quick Actions</div>
+      <div class="quick-actions">
+        <button class="qa-btn" onclick="showPage('hall',document.querySelectorAll('.nav-btn')[1])">
+          <div class="qa-icon">🏛️</div><div class="qa-label">Configure Hall</div><div class="qa-desc">Set up seating layout</div>
+        </button>
+        <button class="qa-btn" onclick="openImportModal()">
+          <div class="qa-icon">📥</div><div class="qa-label">Import Students</div><div class="qa-desc">Upload CSV or roll list</div>
+        </button>
+        <button class="qa-btn" onclick="autoAssignSeats()">
+          <div class="qa-icon">✨</div><div class="qa-label">AI Auto-Assign</div><div class="qa-desc">Smart seat allocation</div>
+        </button>
+        <button class="qa-btn" onclick="showPage('reports',document.querySelectorAll('.nav-btn')[4])">
+          <div class="qa-icon">📊</div><div class="qa-label">Generate Report</div><div class="qa-desc">Print seating charts</div>
+        </button>
+      </div>
+      <div class="divider"></div>
+      <div class="card-title">🎯 Allocation Status</div>
+      <div style="margin-top:8px">
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span style="color:var(--text2)">Hall A — Mathematics</span><span style="color:var(--accent2);font-family:'DM Mono',monospace">48/50</span></div>
+        <div style="background:var(--bg3);border-radius:4px;height:6px;overflow:hidden;margin-bottom:10px"><div style="width:96%;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span style="color:var(--text2)">Hall B — Mathematics</span><span style="color:var(--accent2);font-family:'DM Mono',monospace">50/50</span></div>
+        <div style="background:var(--bg3);border-radius:4px;height:6px;overflow:hidden;margin-bottom:10px"><div style="width:100%;height:100%;background:linear-gradient(90deg,var(--green),#34d399);border-radius:4px"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span style="color:var(--text2)">Hall C — Computer Science</span><span style="color:var(--gold);font-family:'DM Mono',monospace">42/60</span></div>
+        <div style="background:var(--bg3);border-radius:4px;height:6px;overflow:hidden"><div style="width:70%;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));border-radius:4px"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- HALL LAYOUT -->
+<div class="page" id="page-hall">
+  <div class="section-title">Hall Layout & Seating</div>
+  <div class="section-sub">Configure hall dimensions and manage seat assignments</div>
+  <div class="hall-setup">
+    <div>
+      <div class="setup-panel" style="margin-bottom:16px">
+        <div class="card-title">🏛️ Hall Configuration</div>
+        <div class="field-group"><label class="field-label">Examination Hall</label>
+          <select class="field-input field-select" id="hall-select" onchange="updateHallConfig()">
+            <option value="A">Hall A — Main Examination Hall</option>
+            <option value="B">Hall B — South Wing</option>
+            <option value="C">Hall C — Science Block</option>
+            <option value="D">Hall D — Arts Block</option>
+          </select>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="field-group"><label class="field-label">Rows</label><input class="field-input" type="number" id="hall-rows" value="6" min="1" max="15" onchange="generateHall()"></div>
+          <div class="field-group"><label class="field-label">Columns</label><input class="field-input" type="number" id="hall-cols" value="8" min="1" max="20" onchange="generateHall()"></div>
+        </div>
+        <div class="field-group"><label class="field-label">Layout Pattern</label>
+          <select class="field-input field-select" id="hall-pattern" onchange="generateHall()">
+            <option value="standard">Standard (No Gaps)</option>
+            <option value="aisle-center">Center Aisle</option>
+            <option value="aisle-sides">Side Aisles</option>
+            <option value="alternating">Alternating Rows</option>
+          </select>
+        </div>
+        <div class="field-group"><label class="field-label">Subject</label>
+          <select class="field-input field-select" id="hall-subject">
+            <option>Advanced Mathematics — Paper I</option>
+            <option>Computer Science — Theory</option>
+            <option>Physics Practical</option>
+            <option>English Literature</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-full" onclick="generateHall()" style="margin-bottom:8px">↺ Generate Layout</button>
+        <button class="btn btn-gold btn-full" onclick="autoAssignSeats()">✨ AI Smart Assign</button>
+      </div>
+      <div class="setup-panel">
+        <div class="card-title">📊 Hall Stats</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div style="background:var(--bg3);border-radius:8px;padding:12px;text-align:center">
+            <div style="font-size:20px;font-weight:700;color:var(--accent2);font-family:'Syne',sans-serif" id="stat-total">48</div>
+            <div style="font-size:11px;color:var(--text3)">Total Seats</div>
+          </div>
+          <div style="background:var(--bg3);border-radius:8px;padding:12px;text-align:center">
+            <div style="font-size:20px;font-weight:700;color:var(--green);font-family:'Syne',sans-serif" id="stat-assigned">32</div>
+            <div style="font-size:11px;color:var(--text3)">Assigned</div>
+          </div>
+          <div style="background:var(--bg3);border-radius:8px;padding:12px;text-align:center">
+            <div style="font-size:20px;font-weight:700;color:var(--gold);font-family:'Syne',sans-serif" id="stat-empty">16</div>
+            <div style="font-size:11px;color:var(--text3)">Available</div>
+          </div>
+          <div style="background:var(--bg3);border-radius:8px;padding:12px;text-align:center">
+            <div style="font-size:20px;font-weight:700;color:var(--red);font-family:'Syne',sans-serif" id="stat-blocked">2</div>
+            <div style="font-size:11px;color:var(--text3)">Blocked</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="hall-canvas">
+      <div class="hall-header">
+        <div>
+          <div class="hall-title">🏛️ Hall A — Main Examination Hall</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px;font-family:'DM Mono',monospace">Invigilator Podium ↑ Front of Hall</div>
+        </div>
+        <div class="hall-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(99,102,241,0.3);border:1px solid rgba(99,102,241,0.6)"></div>Assigned</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--bg3);border:1px solid var(--border)"></div>Empty</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4)"></div>Blocked</div>
+          <div class="legend-item"><div class="legend-dot" style="background:rgba(16,185,129,0.2);border:1px solid rgba(16,185,129,0.5)"></div>Podium</div>
+        </div>
+      </div>
+      <div style="text-align:center;margin-bottom:16px">
+        <div style="display:inline-flex;align-items:center;gap:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:8px;padding:8px 20px;font-size:12px;color:var(--green)">
+          📋 INVIGILATOR DESK
+        </div>
+      </div>
+      <div id="seat-grid" style="overflow-x:auto"></div>
+    </div>
+  </div>
+</div>
+
+<!-- STUDENTS -->
+<div class="page" id="page-students">
+  <div class="section-title">Student Registry</div>
+  <div class="section-sub">Manage student data and seat assignments</div>
+  <div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem">
+    <div class="students-toolbar">
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input class="field-input" type="text" placeholder="Search by name, roll number..." id="student-search" oninput="filterStudents()">
+      </div>
+      <select class="filter-select" id="filter-subject" onchange="filterStudents()">
+        <option value="">All Subjects</option>
+        <option value="Math">Mathematics</option>
+        <option value="CS">Computer Science</option>
+        <option value="Physics">Physics</option>
+        <option value="English">English</option>
+      </select>
+      <select class="filter-select" id="filter-status" onchange="filterStudents()">
+        <option value="">All Status</option>
+        <option value="assigned">Assigned</option>
+        <option value="unassigned">Unassigned</option>
+      </select>
+      <button class="btn btn-primary btn-sm" onclick="openAddStudentModal()">+ Add Student</button>
+      <button class="btn btn-secondary btn-sm" onclick="openImportModal()">📥 Import CSV</button>
+    </div>
+    <table class="students-table">
+      <thead><tr>
+        <th>Student</th><th>Roll No.</th><th>Subject</th><th>Hall</th><th>Seat</th><th>Status</th><th>Action</th>
+      </tr></thead>
+      <tbody id="students-tbody"></tbody>
+    </table>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:1rem;font-size:13px;color:var(--text3)">
+      <span id="student-count">Showing 12 of 847 students</span>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-secondary btn-sm">← Prev</button>
+        <button class="btn btn-secondary btn-sm">Next →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- AI ASSISTANT -->
+<div class="page" id="page-ai">
+  <div class="section-title">AI Seating Assistant</div>
+  <div class="section-sub">Powered by Claude · Ask anything about your exam hall management</div>
+  <div class="ai-container">
+    <div class="ai-chat">
+      <div class="ai-header">
+        <div class="ai-avatar">✦</div>
+        <div><div class="ai-name">ExamHall AI</div><div class="ai-status">● Powered by Claude</div></div>
+      </div>
+      <div class="ai-messages" id="ai-messages">
+        <div class="msg ai">
+          <div class="msg-avatar ai">✦</div>
+          <div><div class="msg-bubble">Hello! I'm your ExamHall AI assistant. I can help you with seat assignments, detect roll-number conflicts, suggest optimal hall layouts, generate seating charts, and answer any questions about exam management. What would you like to do?</div><div class="msg-time">Today, 09:00</div></div>
+        </div>
+      </div>
+      <div class="ai-input-area">
+        <textarea class="ai-input" id="ai-input" placeholder="Ask me anything about seating arrangements..." rows="1" onkeydown="handleAiKey(event)"></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendAiMessage()">➤</button>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
+        <div class="card-title">⚡ Quick Prompts</div>
+        <div class="quick-prompts">
+          <button class="qp-btn" onclick="quickPrompt('Check for any seating conflicts or students with overlapping roll numbers in Hall A')">🔍 Check conflicts in Hall A</button>
+          <button class="qp-btn" onclick="quickPrompt('Suggest the optimal seating layout for 120 students in Hall B to minimize cheating risks')">📐 Optimize Hall B layout</button>
+          <button class="qp-btn" onclick="quickPrompt('Generate a complete seating chart for Mathematics exam with alphabetical roll number ordering')">📋 Generate seating chart</button>
+          <button class="qp-btn" onclick="quickPrompt('Which seats should be blocked due to poor lighting or ventilation issues in Hall C?')">🚫 Suggest seat blocks</button>
+          <button class="qp-btn" onclick="quickPrompt('Create separate seating zones for different subjects in the main hall')">🗂️ Create subject zones</button>
+          <button class="qp-btn" onclick="quickPrompt('How many invigilators do I need for 284 students across 2 halls?')">👤 Invigilator count</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">📈 AI Insights</div>
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+          <div style="display:flex;gap:8px;align-items:flex-start;padding:8px;background:rgba(16,185,129,0.08);border-radius:8px;border:1px solid rgba(16,185,129,0.2)">
+            <span style="color:var(--green)">✓</span><span style="color:var(--text2)">All roll numbers verified — no duplicates found</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:flex-start;padding:8px;background:rgba(245,158,11,0.08);border-radius:8px;border:1px solid rgba(245,158,11,0.2)">
+            <span style="color:var(--gold)">⚠</span><span style="color:var(--text2)">Hall C capacity at 70% — consider redistributing 18 students</span>
+          </div>
+          <div style="display:flex;gap:8px;align-items:flex-start;padding:8px;background:rgba(99,102,241,0.08);border-radius:8px;border:1px solid rgba(99,102,241,0.2)">
+            <span style="color:var(--accent2)">✦</span><span style="color:var(--text2)">AI suggests center aisle layout to improve invigilator visibility by 40%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- REPORTS -->
+<div class="page" id="page-reports">
+  <div class="section-title">Reports & Export</div>
+  <div class="section-sub">Generate and download seating charts, roll lists, and hall plans</div>
+  <div class="report-grid">
+    <div class="report-card" onclick="loadReport('seating')"><div class="report-icon">📋</div><div class="report-name">Seating Chart</div><div class="report-desc">Full hall-wise student seat allocation</div></div>
+    <div class="report-card" onclick="loadReport('rolllist')"><div class="report-icon">📜</div><div class="report-name">Roll Number List</div><div class="report-desc">Subject-wise sorted roll numbers</div></div>
+    <div class="report-card" onclick="loadReport('invigilator')"><div class="report-icon">👤</div><div class="report-name">Invigilator Duty</div><div class="report-desc">Duty roaster and hall assignments</div></div>
+    <div class="report-card" onclick="loadReport('absentees')"><div class="report-icon">❌</div><div class="report-name">Absentee Report</div><div class="report-desc">Mark and track absent students</div></div>
+    <div class="report-card" onclick="loadReport('summary')"><div class="report-icon">📊</div><div class="report-name">Summary Report</div><div class="report-desc">Hall-wise occupancy statistics</div></div>
+    <div class="report-card" onclick="loadReport('admit')"><div class="report-icon">🎫</div><div class="report-name">Admit Card PDF</div><div class="report-desc">Generate individual admit cards</div></div>
+  </div>
+  <div class="report-preview">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem">
+      <div class="card-title" id="report-title">📋 Seating Chart — Hall A</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-secondary btn-sm" onclick="printReport()">🖨️ Print</button>
+        <button class="btn btn-gold btn-sm" onclick="exportReportPDF()">⬇️ Export PDF</button>
+      </div>
+    </div>
+    <div id="report-content" style="overflow-x:auto"></div>
+  </div>
+</div>
+</main>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="modal-import">
+  <div class="modal" style="max-width:520px">
+    <button class="modal-close" onclick="closeModal('modal-import')">✕</button>
+    <div class="modal-title">📥 Import Students</div>
+    <p style="font-size:13px;color:var(--text2);margin:8px 0 0.5rem">Upload a CSV file. Required columns: <strong style="color:var(--accent2)">Name, Roll No, Subject</strong>. Optional: <strong style="color:var(--text2)">Hall, Seat</strong></p>
+    <div style="background:var(--bg3);border-radius:8px;padding:10px 14px;margin-bottom:1rem;font-size:12px;color:var(--text3);font-family:'DM Mono',monospace">
+      Example CSV:<br>Name,Roll No,Subject,Hall,Seat<br>Priya Sharma,MA2024001,Math,Hall A,A-01
+    </div>
+
+    <!-- Drop zone -->
+    <div id="csv-drop-zone"
+      style="border:2px dashed var(--border2);border-radius:var(--radius);padding:2rem;text-align:center;margin-bottom:1rem;cursor:pointer;transition:all 0.2s;position:relative"
+      onclick="document.getElementById('csv-file-input').click()"
+      ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+      <input type="file" id="csv-file-input" accept=".csv" style="display:none" onchange="handleFileSelect(event)">
+      <div id="drop-zone-icon" style="font-size:28px;margin-bottom:8px">📁</div>
+      <div id="drop-zone-text" style="font-size:14px;color:var(--text2)">Click to browse or drag & drop</div>
+      <div style="font-size:12px;color:var(--text3);margin-top:4px">.csv files supported</div>
+    </div>
+
+    <!-- Preview area -->
+    <div id="csv-preview" style="display:none;margin-bottom:1rem">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <span style="font-size:13px;color:var(--text2)" id="csv-preview-label">Preview</span>
+        <button onclick="clearCsvImport()" style="background:none;border:none;color:var(--text3);cursor:pointer;font-size:12px">✕ Clear</button>
+      </div>
+      <div style="overflow-x:auto;max-height:180px;overflow-y:auto;border:1px solid var(--border);border-radius:8px">
+        <table id="csv-preview-table" style="width:100%;border-collapse:collapse;font-size:12px">
+          <thead id="csv-preview-head" style="position:sticky;top:0"></thead>
+          <tbody id="csv-preview-body"></tbody>
+        </table>
+      </div>
+      <div id="csv-error" style="display:none;color:var(--red);font-size:12px;margin-top:6px;padding:8px;background:rgba(239,68,68,0.1);border-radius:6px"></div>
+    </div>
+
+    <button class="btn btn-primary btn-full" id="import-confirm-btn" onclick="confirmImport()" disabled style="opacity:0.5;cursor:not-allowed">Import Students</button>
+  </div>
+</div>
+<div class="modal-overlay" id="modal-add-student">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('modal-add-student')">✕</button>
+    <div class="modal-title">+ Add Student</div>
+    <div class="field-group" style="margin-top:1rem"><label class="field-label">Full Name</label><input class="field-input" id="new-name" placeholder="e.g. Priya Sharma"></div>
+    <div class="field-group"><label class="field-label">Roll Number</label><input class="field-input" id="new-roll" placeholder="e.g. CS2024001"></div>
+    <div class="field-group"><label class="field-label">Subject</label>
+      <select class="field-input field-select" id="new-subject">
+        <option>Mathematics</option><option>Computer Science</option><option>Physics</option><option>English</option>
+      </select>
+    </div>
+    <div class="field-group"><label class="field-label">Preferred Hall</label>
+      <select class="field-input field-select" id="new-hall"><option>Auto-assign</option><option>Hall A</option><option>Hall B</option><option>Hall C</option><option>Hall D</option></select>
+    </div>
+    <button class="btn btn-primary btn-full" onclick="addStudent()">Add Student</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── Student Data ──────────────────────────────────────────────────────────
+let students = [
+  {name:'Aarav Patel',roll:'MA2024001',subject:'Math',hall:'Hall A',seat:'A-01',status:'assigned'},
+  {name:'Priya Sharma',roll:'MA2024002',subject:'Math',hall:'Hall A',seat:'A-02',status:'assigned'},
+  {name:'Rahul Singh',roll:'CS2024001',subject:'CS',hall:'Hall C',seat:'C-01',status:'assigned'},
+  {name:'Sneha Desai',roll:'CS2024002',subject:'CS',hall:'Hall C',seat:'C-02',status:'assigned'},
+  {name:'Arjun Mehta',roll:'MA2024003',subject:'Math',hall:'Hall B',seat:'B-01',status:'assigned'},
+  {name:'Kavya Reddy',roll:'PH2024001',subject:'Physics',hall:'Lab 1',seat:'L-01',status:'assigned'},
+  {name:'Vikram Nair',roll:'EN2024001',subject:'English',hall:'Hall D',seat:'D-01',status:'assigned'},
+  {name:'Ananya Gupta',roll:'MA2024004',subject:'Math',hall:'',seat:'',status:'unassigned'},
+  {name:'Dev Krishnan',roll:'CS2024003',subject:'CS',hall:'Hall C',seat:'C-03',status:'assigned'},
+  {name:'Meera Joshi',roll:'EN2024002',subject:'English',hall:'Hall D',seat:'D-02',status:'assigned'},
+  {name:'Rohan Tiwari',roll:'PH2024002',subject:'Physics',hall:'',seat:'',status:'unassigned'},
+  {name:'Simran Kaur',roll:'MA2024005',subject:'Math',hall:'Hall A',seat:'A-03',status:'assigned'},
+];
+let hallData={};
+
+// ─── Helpers ───────────────────────────────────────────────────────────────
+function getInitials(name){return name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase()}
+function getColor(name){const h=name.charCodeAt(0)%5;return['#6366f1','#f59e0b','#10b981','#3b82f6','#ec4899'][h]}
+
+// ─── Students Table ────────────────────────────────────────────────────────
+function renderStudents(list){
+  const tbody=document.getElementById('students-tbody');
+  tbody.innerHTML=list.map(s=>`<tr>
+    <td><div class="student-name"><div class="student-avatar" style="background:${getColor(s.name)}">${getInitials(s.name)}</div>${s.name}</div></td>
+    <td><span class="roll-badge">${s.roll}</span></td>
+    <td>${s.subject}</td>
+    <td style="color:var(--text2)">${s.hall||'\u2014'}</td>
+    <td>${s.seat?`<span class="seat-badge">${s.seat}</span>`:'<span class="unassigned-badge">Unassigned</span>'}</td>
+    <td><span class="exam-badge ${s.status==='assigned'?'badge-live':'badge-upcoming'}">${s.status}</span></td>
+    <td><button class="btn btn-secondary btn-sm" onclick="editStudent('${s.roll}')">Edit</button></td>
+  </tr>`).join('');
+  document.getElementById('student-count').textContent=`Showing ${list.length} of ${students.length} students`;
+}
+
+function filterStudents(){
+  const q=document.getElementById('student-search').value.toLowerCase();
+  const subj=document.getElementById('filter-subject').value;
+  const stat=document.getElementById('filter-status').value;
+  let filtered=students.filter(s=>{
+    const matchQ=!q||(s.name.toLowerCase().includes(q)||s.roll.toLowerCase().includes(q));
+    const matchS=!subj||s.subject.toLowerCase().includes(subj.toLowerCase());
+    const matchSt=!stat||s.status===stat;
+    return matchQ&&matchS&&matchSt;
+  });
+  renderStudents(filtered);
+}
+
+function editStudent(roll){showToast('Edit mode \u2014 connect to backend for persistence','success')}
+function openAddStudentModal(){document.getElementById('modal-add-student').classList.add('open')}
+function openImportModal(){clearCsvImport();document.getElementById('modal-import').classList.add('open')}
+function closeModal(id){document.getElementById(id).classList.remove('open')}
+
+function addStudent(){
+  const name=document.getElementById('new-name').value.trim();
+  const roll=document.getElementById('new-roll').value.trim();
+  const subject=document.getElementById('new-subject').value;
+  if(!name||!roll){showToast('Please fill name and roll number','error');return}
+  students.unshift({name,roll,subject,hall:'',seat:'',status:'unassigned'});
+  renderStudents(students);
+  closeModal('modal-add-student');
+  showToast(`${name} added successfully!`,'success');
+  document.getElementById('new-name').value='';document.getElementById('new-roll').value='';
+}
+
+// ─── CSV Import ────────────────────────────────────────────────────────────
+let parsedCsvData=[];
+
+function handleDragOver(e){
+  e.preventDefault();
+  const dz=document.getElementById('csv-drop-zone');
+  dz.style.borderColor='var(--accent)';dz.style.background='rgba(99,102,241,0.08)';
+}
+function handleDragLeave(){
+  const dz=document.getElementById('csv-drop-zone');
+  dz.style.borderColor='';dz.style.background='';
+}
+function handleDrop(e){
+  e.preventDefault();handleDragLeave();
+  const file=e.dataTransfer.files[0];
+  if(file) processCSVFile(file);
+}
+function handleFileSelect(e){
+  const file=e.target.files[0];
+  if(file) processCSVFile(file);
+}
+
+function processCSVFile(file){
+  if(!file.name.toLowerCase().endsWith('.csv')){showCsvError('Only .csv files are supported.');return;}
+  const icon=document.getElementById('drop-zone-icon');
+  const txt=document.getElementById('drop-zone-text');
+  icon.textContent='\u23f3';txt.textContent='Parsing file\u2026';
+
+  Papa.parse(file,{
+    header:true,skipEmptyLines:true,
+    transformHeader:h=>h.trim(),
+    complete(results){
+      icon.textContent='\u2705';txt.textContent=file.name;
+      validateAndPreviewCSV(results.data,results.meta.fields||[]);
+    },
+    error(err){
+      showCsvError('Failed to parse CSV: '+err.message);
+      icon.textContent='\u274c';txt.textContent='Parse failed';
+    }
+  });
+}
+
+function normalizeHeader(h){return h.toLowerCase().replace(/[\s_\-\.]/g,'')}
+function findColumn(fields,candidates){
+  for(const c of candidates){
+    const found=fields.find(f=>normalizeHeader(f)===normalizeHeader(c));
+    if(found)return found;
+  }
+  return null;
+}
+
+function validateAndPreviewCSV(data,fields){
+  const errEl=document.getElementById('csv-error');
+  errEl.style.display='none';
+  const nameCol=findColumn(fields,['Name','Student Name','StudentName','Full Name','FullName']);
+  const rollCol=findColumn(fields,['Roll No','RollNo','Roll Number','RollNumber','Roll','ID']);
+  const subjectCol=findColumn(fields,['Subject','Sub','Course']);
+  const hallCol=findColumn(fields,['Hall','Hall No','HallNo','Room','Venue']);
+  const seatCol=findColumn(fields,['Seat','Seat No','SeatNo','SeatNumber']);
+
+  const errors=[];
+  if(!nameCol)errors.push('Missing column: Name');
+  if(!rollCol)errors.push('Missing column: Roll No');
+  if(!subjectCol)errors.push('Missing column: Subject');
+
+  const previewDiv=document.getElementById('csv-preview');
+  const previewHead=document.getElementById('csv-preview-head');
+  const previewBody=document.getElementById('csv-preview-body');
+  const previewLabel=document.getElementById('csv-preview-label');
+  const confirmBtn=document.getElementById('import-confirm-btn');
+
+  previewDiv.style.display='block';
+  previewLabel.textContent=`Preview \u2014 ${data.length} row${data.length!==1?'s':''} detected`;
+
+  const allCols=[nameCol,rollCol,subjectCol,hallCol,seatCol].filter(Boolean);
+  previewHead.innerHTML=`<tr>${allCols.map(c=>`<th style="background:var(--bg3);padding:6px 10px;text-align:left;color:var(--text3);font-size:11px;text-transform:uppercase;font-family:'DM Mono',monospace;white-space:nowrap">${c}</th>`).join('')}</tr>`;
+  previewBody.innerHTML=data.slice(0,5).map(row=>`<tr>${allCols.map(c=>`<td style="padding:6px 10px;border-bottom:1px solid rgba(99,102,241,0.08);color:var(--text2)">${(row[c]||'').trim()||'\u2014'}</td>`).join('')}</tr>`).join('');
+
+  if(errors.length>0){
+    errEl.textContent='\u26a0 '+errors.join(' \u00b7 ');errEl.style.display='block';
+    confirmBtn.disabled=true;confirmBtn.style.opacity='0.5';confirmBtn.style.cursor='not-allowed';
+    parsedCsvData=[];return;
+  }
+
+  parsedCsvData=data.map(row=>{
+    const hall=(hallCol&&row[hallCol]?row[hallCol].trim():'');
+    const seat=(seatCol&&row[seatCol]?row[seatCol].trim():'');
+    return {name:(row[nameCol]||'').trim(),roll:(row[rollCol]||'').trim(),subject:(row[subjectCol]||'').trim(),hall,seat,status:(hall&&seat)?'assigned':'unassigned'};
+  }).filter(r=>r.name&&r.roll);
+
+  if(parsedCsvData.length===0){
+    showCsvError('No valid rows found after filtering.');
+    confirmBtn.disabled=true;confirmBtn.style.opacity='0.5';confirmBtn.style.cursor='not-allowed';return;
+  }
+  confirmBtn.disabled=false;confirmBtn.style.opacity='1';confirmBtn.style.cursor='pointer';
+  confirmBtn.textContent=`\u2713 Import ${parsedCsvData.length} Students`;
+}
+
+function showCsvError(msg){
+  const errEl=document.getElementById('csv-error');
+  errEl.textContent='\u26a0 '+msg;errEl.style.display='block';
+  document.getElementById('csv-preview').style.display='block';
+}
+
+function clearCsvImport(){
+  parsedCsvData=[];
+  const fi=document.getElementById('csv-file-input');if(fi)fi.value='';
+  const p=document.getElementById('csv-preview');if(p)p.style.display='none';
+  const e=document.getElementById('csv-error');if(e)e.style.display='none';
+  const i=document.getElementById('drop-zone-icon');if(i)i.textContent='\ud83d\udcc1';
+  const t=document.getElementById('drop-zone-text');if(t)t.textContent='Click to browse or drag & drop';
+  const btn=document.getElementById('import-confirm-btn');
+  if(btn){btn.disabled=true;btn.style.opacity='0.5';btn.style.cursor='not-allowed';btn.textContent='Import Students';}
+}
+
+function confirmImport(){
+  if(!parsedCsvData.length)return;
+  students=parsedCsvData.slice();
+  parsedCsvData=[];
+  renderStudents(students);
+  closeModal('modal-import');
+  showToast(`\u2713 ${students.length} students imported from CSV!`,'success');
+  clearCsvImport();
+}
+
+// ─── Hall Layout ───────────────────────────────────────────────────────────
+function generateHall(){
+  const rows=parseInt(document.getElementById('hall-rows').value)||6;
+  const cols=parseInt(document.getElementById('hall-cols').value)||8;
+  const pattern=document.getElementById('hall-pattern').value;
+  const grid=document.getElementById('seat-grid');
+  const total=rows*cols;
+  const assigned=Math.floor(total*0.67);
+  const blocked=2;
+  document.getElementById('stat-total').textContent=total;
+  document.getElementById('stat-assigned').textContent=assigned;
+  document.getElementById('stat-empty').textContent=total-assigned-blocked;
+  document.getElementById('stat-blocked').textContent=blocked;
+  const rowLabels='ABCDEFGHIJKLMNOP'.split('');
+  let html='<div style="overflow-x:auto"><table style="border-collapse:separate;border-spacing:6px;margin:0 auto">';
+  let seatIdx=0;
+  for(let r=0;r<rows;r++){
+    html+=`<tr><td class="row-label">${rowLabels[r]}</td>`;
+    for(let c=0;c<cols;c++){
+      const seatNum=`${rowLabels[r]}-${String(c+1).padStart(2,'0')}`;
+      const isAisle=(pattern==='aisle-center'&&c===Math.floor(cols/2))||(pattern==='aisle-sides'&&(c===0||c===cols-1));
+      const isBlocked=seatIdx===5||seatIdx===22;
+      const isAssigned=!isAisle&&!isBlocked&&seatIdx<assigned;
+      seatIdx++;
+      if(isAisle){html+=`<td style="width:24px"></td>`;continue;}
+      let cls=isBlocked?'blocked':isAssigned?'assigned':'empty';
+      const stud=isAssigned&&students[seatIdx%students.length];
+      const tip=isBlocked?'Blocked':(isAssigned&&stud)?`${stud.name} \u00b7 ${stud.roll}`:seatNum;
+      html+=`<td><div class="seat ${cls}" onclick="clickSeat('${seatNum}','${cls}')" title="${tip}">${seatNum.split('-')[1]}<span class="seat-tooltip">${tip}</span></div></td>`;
+    }
+    html+='</tr>';
+  }
+  html+='</table></div>';
+  grid.innerHTML=html;
+}
+
+function clickSeat(id,cls){
+  if(cls==='blocked')return;
+  if(cls==='assigned')showToast(`Seat ${id} \u2014 Student info loaded`,'success');
+  else showToast(`Seat ${id} selected \u2014 assign a student`,'success');
+}
+
+function autoAssignSeats(){
+  showToast('AI is assigning seats optimally...','success');
+  setTimeout(()=>{generateHall();showToast('\u2713 Smart assignment complete \u2014 seats allocated','success')},1200);
+}
+
+// ─── Reports ───────────────────────────────────────────────────────────────
+let currentReportType='seating';
+
+const reportHeaders={
+  seating:['Seat','Student Name','Roll Number','Subject'],
+  rolllist:['#','Roll Number','Name','Hall','Seat'],
+  invigilator:['Hall','Invigilator','Students','Time Slot'],
+  absentees:['Roll Number','Name','Subject','Seat','Action'],
+  summary:['Hall','Total Seats','Filled','Vacant','Occupancy'],
+  admit:['Name','Roll Number','Subject','Hall','Seat'],
+};
+
+const reportTitles={
+  seating:'Seating Chart',rolllist:'Roll Number List',invigilator:'Invigilator Duty Roster',
+  absentees:'Absentee Tracking Sheet',summary:'Hall Occupancy Summary',admit:'Admit Card Data',
+};
+
+const reportEmoji={
+  seating:'\ud83d\udccb',rolllist:'\ud83d\udcdc',invigilator:'\ud83d\udc64',
+  absentees:'\u274c',summary:'\ud83d\udcca',admit:'\ud83c\udfab',
+};
+
+function getReportRows(type){
+  if(type==='seating')return students.filter(s=>s.seat).map(s=>[s.seat,s.name,s.roll,s.subject]);
+  if(type==='rolllist')return students.map((s,i)=>[String(i+1),s.roll,s.name,s.hall||'\u2014',s.seat||'Unassigned']);
+  if(type==='invigilator')return [['Hall A','Dr. Ramesh Kumar','48 students','09:00\u201312:00'],['Hall B','Prof. Anjali Singh','50 students','09:00\u201312:00'],['Hall C','Mr. Deepak Verma','42 students','09:00\u201311:00'],['Hall D','Ms. Preethi Nair','35 students','14:30\u201316:30']];
+  if(type==='absentees')return students.filter(s=>s.status==='unassigned').map(s=>[s.roll,s.name,s.subject,'\u2014','Mark Absent']);
+  if(type==='summary'){
+    const halls={};
+    students.forEach(s=>{if(s.hall){if(!halls[s.hall])halls[s.hall]=0;halls[s.hall]++;}});
+    return Object.entries(halls).map(([h,v])=>[h,'50',String(v),String(50-v),Math.round(v/50*100)+'%']);
+  }
+  if(type==='admit')return students.filter(s=>s.seat).map(s=>[s.name,s.roll,s.subject,s.hall,s.seat]);
+  return[];
+}
+
+function loadReport(type){
+  currentReportType=type;
+  document.getElementById('report-title').textContent=reportEmoji[type]+' '+reportTitles[type];
+  const h=reportHeaders[type];
+  const rows=getReportRows(type);
+  document.getElementById('report-content').innerHTML=`<table class="report-table">
+    <thead><tr>${h.map(c=>`<th>${c}</th>`).join('')}</tr></thead>
+    <tbody>${rows.length?rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join(''):'<tr><td colspan="'+h.length+'" style="text-align:center;color:var(--text3);padding:20px">No data available</td></tr>'}</tbody>
+  </table>`;
+}
+
+// ─── Export PDF ────────────────────────────────────────────────────────────
+function exportReportPDF(){
+  if(!window.jspdf||!window.jspdf.jsPDF){showToast('PDF library loading, please try again','error');return;}
+  const {jsPDF}=window.jspdf;
+  const type=currentReportType;
+  const title=reportTitles[type];
+  const headers=reportHeaders[type];
+  const rows=getReportRows(type);
+  if(!rows.length){showToast('No data to export','error');return;}
+
+  const doc=new jsPDF({orientation:'landscape',unit:'pt',format:'a4'});
+  const pageW=doc.internal.pageSize.getWidth();
+
+  // Header bar
+  doc.setFillColor(17,19,24);
+  doc.rect(0,0,pageW,56,'F');
+
+  // Accent bar
+  doc.setFillColor(99,102,241);
+  doc.rect(0,56,pageW,3,'F');
+
+  // Logo box
+  doc.setFillColor(99,102,241);
+  doc.roundedRect(20,12,32,32,4,4,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(16);doc.setFont('helvetica','bold');
+  doc.text('E',36,33,'center');
+
+  // Title text
+  doc.setFontSize(15);doc.setFont('helvetica','bold');
+  doc.setTextColor(240,242,255);
+  doc.text('ExamHall Pro  \u2014  '+title,64,28);
+
+  // Meta line
+  doc.setFontSize(9);doc.setFont('helvetica','normal');
+  doc.setTextColor(168,178,216);
+  const now=new Date();
+  const dateStr=now.toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'});
+  const timeStr=now.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  doc.text('Generated: '+dateStr+' '+timeStr+'   |   Records: '+rows.length+'   |   Students in system: '+students.length,64,44);
+
+  // Table
+  doc.autoTable({
+    head:[headers],
+    body:rows,
+    startY:72,
+    margin:{left:20,right:20},
+    styles:{
+      font:'helvetica',fontSize:9,
+      cellPadding:{top:6,bottom:6,left:8,right:8},
+      textColor:[210,215,240],
+      lineColor:[40,44,64],
+      lineWidth:0.5,
+      fillColor:[23,27,36],
+      overflow:'linebreak',
+    },
+    headStyles:{
+      fillColor:[28,32,56],
+      textColor:[129,140,248],
+      fontStyle:'bold',
+      fontSize:8.5,
+      cellPadding:{top:8,bottom:8,left:8,right:8},
+      halign:'left',
+    },
+    alternateRowStyles:{fillColor:[27,31,45]},
+    columnStyles:{0:{fontStyle:'bold',textColor:[245,158,11]}},
+    tableLineColor:[50,55,90],tableLineWidth:0.5,
+    didDrawPage(data){
+      const pg=doc.internal.getCurrentPageInfo().pageNumber;
+      const total=doc.internal.getNumberOfPages();
+      const ph=doc.internal.pageSize.getHeight();
+      doc.setFillColor(17,19,24);
+      doc.rect(0,ph-24,pageW,24,'F');
+      doc.setFontSize(8);doc.setFont('helvetica','normal');
+      doc.setTextColor(98,114,164);
+      doc.text('ExamHall Pro  \u00b7  Confidential Document',20,ph-9);
+      doc.text('Page '+pg+' of '+total,pageW-20,ph-9,'right');
+    }
+  });
+
+  const safeTitle=title.replace(/[^a-z0-9]/gi,'_').toLowerCase();
+  doc.save('examhall_'+safeTitle+'_'+Date.now()+'.pdf');
+  showToast('\u2713 PDF exported: '+rows.length+' records','success');
+}
+
+// ─── Navigation ────────────────────────────────────────────────────────────
+function showPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  if(btn)btn.classList.add('active');
+  if(id==='students')renderStudents(students);
+  if(id==='hall')generateHall();
+  if(id==='reports')loadReport('seating');
+}
+
+function printReport(){window.print()}
+
+// ─── Toast ─────────────────────────────────────────────────────────────────
+function showToast(msg,type='success'){
+  const t=document.getElementById('toast');
+  t.textContent=(type==='success'?'\u2713 ':'\u26a0 ')+msg;
+  t.className=`toast ${type} show`;
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// ─── AI Chat ───────────────────────────────────────────────────────────────
+const conversationHistory=[];
+
+async function sendAiMessage(){
+  const input=document.getElementById('ai-input');
+  const msg=input.value.trim();
+  if(!msg)return;
+  input.value='';
+  addMessage(msg,'user');
+  const sendBtn=document.getElementById('send-btn');
+  sendBtn.disabled=true;
+  const typingEl=addTyping();
+  conversationHistory.push({role:'user',content:msg});
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',max_tokens:1000,
+        system:`You are ExamHall AI. Current data: ${students.length} students loaded. Assigned: ${students.filter(s=>s.status==='assigned').length}. Unassigned: ${students.filter(s=>s.status==='unassigned').length}. Subjects: ${[...new Set(students.map(s=>s.subject))].join(', ')}. Respond helpfully under 200 words.`,
+        messages:conversationHistory,
+      })
+    });
+    const data=await res.json();
+    typingEl.remove();
+    const reply=data.content?.[0]?.text||'Could not process that request.';
+    conversationHistory.push({role:'assistant',content:reply});
+    addMessage(reply,'ai');
+  }catch(e){
+    typingEl.remove();
+    addMessage('Having trouble connecting to AI. Please try again.','ai');
+  }
+  sendBtn.disabled=false;
+}
+
+function addMessage(text,from){
+  const msgs=document.getElementById('ai-messages');
+  const now=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const div=document.createElement('div');
+  div.className=`msg ${from}`;
+  div.innerHTML=`<div class="msg-avatar ${from}">${from==='ai'?'\u2746':'U'}</div>
+  <div><div class="msg-bubble">${text.replace(/\n/g,'<br>')}</div><div class="msg-time">Today, ${now}</div></div>`;
+  msgs.appendChild(div);msgs.scrollTop=msgs.scrollHeight;return div;
+}
+
+function addTyping(){
+  const msgs=document.getElementById('ai-messages');
+  const div=document.createElement('div');div.className='msg ai';
+  div.innerHTML=`<div class="msg-avatar ai">\u2746</div><div><div class="msg-bubble"><div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div></div></div>`;
+  msgs.appendChild(div);msgs.scrollTop=msgs.scrollHeight;return div;
+}
+
+function quickPrompt(text){
+  document.getElementById('ai-input').value=text;
+  showPage('ai',document.querySelectorAll('.nav-btn')[3]);
+  sendAiMessage();
+}
+
+function handleAiKey(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendAiMessage()}}
+
+document.querySelectorAll('.modal-overlay').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('open')}));
+
+// ─── Init ──────────────────────────────────────────────────────────────────
+generateHall();renderStudents(students);loadReport('seating');
+</script>
+</body>
+</html>
